@@ -42,13 +42,7 @@ struct LCTabView: View {
                 }
                 .tag(LCTabIdentifier.settings)
         }
-        .apply {
-            if #available(iOS 18.0, *) {
-                $0.tabViewStyle(.sidebarAdaptable)
-            } else {
-                $0
-            }
-        }
+        .modifier(AkimboTabStyle())
         .downloadAlert(helper: downloadHelper)
         .environmentObject(downloadHelper)
         .alert("lc.common.error".loc, isPresented: $errorShow){

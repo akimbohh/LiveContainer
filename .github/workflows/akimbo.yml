@@ -51,7 +51,7 @@ jobs:
           set +e
           xcodebuild build -scheme LiveContainer -project LiveContainer.xcodeproj -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd \
-            CODE_SIGNING_ALLOWED=NO > sim.log 2>&1
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO > sim.log 2>&1
           rc=$?
           grep -E "error:|\*\* BUILD" sim.log | head -60
           [ $rc = 0 ] || { tail -80 sim.log; exit 1; }

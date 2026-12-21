@@ -343,6 +343,18 @@ enum AkimboHub {
 
 // MARK: - Shared bits of UI
 
+/// iOS 18+: sidebar-adaptable tabs (a tab bar on iPhone; Liquid Glass comes from the iOS 26+ SDK).
+struct AkimboTabStyle: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.tabViewStyle(.sidebarAdaptable)
+        } else {
+            content
+        }
+    }
+}
+
 struct AkimboIcon: View {
     var image: UIImage?
     var remoteURL: String?
