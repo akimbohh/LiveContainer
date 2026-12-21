@@ -1,0 +1,79 @@
+name: Akimbo hub build
+
+on:
+  push:
+    branches: [akimbo]
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    name: Unsigned IPA (device)
+    runs-on: macos-26
+    env:
+      scheme: LiveContainer
+      archive_path: archive
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Select newest Xcode
+        run: bash .github/akimbo/select_xcode.sh
+      - name: Archive (unsigned)
+        run: |
+          set +e
+          xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj \
+            -sdk iphoneos -arch arm64 -configuration Release > build.log 2>&1
+          rc=$?
+          grep -E "error:|\*\* (ARCHIVE|BUILD)" build.log | head -60
+          [ $rc = 0 ] || { tail -80 build.log; exit 1; }
+      - name: Create IPA
+        run: |
+          which wget || brew install wget
+          sh .github/build_github.sh
+      - name: Check IPA contents
+        run: |
+          unzip -l LiveContainer.ipa | grep "\.appex/Info.plist$"
+          unzip -l LiveContainer.ipa | grep -E "PlugIns/LiveProcess.appex/LiveProcess$"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveContainer.ipa
+          path: LiveContainer.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveContainer+SideStore.ipa
+          path: LiveContainer+SideStore.ipa
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ipa-build-log
+          path: build.log
+
+  screenshots:
+    name: Simulator screenshots (3 tabs, light + dark)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Select newest Xcode
+        run: bash .github/akimbo/select_xcode.sh
+      - name: Build for simulator
+        run: |
+          set +e
+          xcodebuild build -scheme LiveContainer -project LiveContainer.xcodeproj -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO > sim.log 2>&1
+          rc=$?
+          grep -E "error:|\*\* BUILD" sim.log | head -60
+          [ $rc = 0 ] || { tail -80 sim.log; exit 1; }
+      - name: Screenshots
+        run: bash .github/akimbo/screenshots.sh dd/Build/Products/Debug-iphonesimulator/LiveContainer.app shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: sim-build-log
+          path: sim.log
