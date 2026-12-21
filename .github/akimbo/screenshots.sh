@@ -13,10 +13,12 @@ xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 xcrun simctl install "$UDID" "$APP"
+# (no "| grep -q": with pipefail the early-closing grep makes a running app look dead)
+running() { xcrun simctl spawn "$UDID" launchctl list > /tmp/akimbo-lc.txt 2>/dev/null; grep "UIKitApplication:$BID" /tmp/akimbo-lc.txt >/dev/null; }
 # The first launch on a fresh simulator can take ~30 s; wait for the process, then let the UI settle.
 wait_running() {
   for i in $(seq 1 45); do
-    xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BID" && { sleep 6; return 0; }
+    running && { sleep 6; return 0; }
     sleep 2
   done
   return 1
@@ -29,7 +31,7 @@ for mode in light dark; do
     xcrun simctl launch "$UDID" "$BID" -AkimboTab "$tab" -AkimboDemo 1
     wait_running
     # Refuse to save a home-screen shot: the app must still be running (a launch crash means no hub UI).
-    if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BID"; then
+    if ! running; then
       echo "ERROR: $BID is not running after launch ($tab, $mode); crash reports:"
       ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i livecontainer | head -3
       exit 1

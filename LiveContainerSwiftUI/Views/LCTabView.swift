@@ -43,6 +43,7 @@ struct LCTabView: View {
                 .tag(LCTabIdentifier.settings)
         }
         .modifier(AkimboTabStyle())
+        .modifier(AkimboTwoFactorPresenter())
         .downloadAlert(helper: downloadHelper)
         .environmentObject(downloadHelper)
         .alert("lc.common.error".loc, isPresented: $errorShow){

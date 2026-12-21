@@ -55,9 +55,6 @@ struct AkimboAppleIDSection: View {
         } footer: {
             Text("Hub signs itself and your standalone apps with this Apple ID, using your own anisette server (mimo-vps on Tailscale). Your password stays in this iPhone's keychain. Only Hub makes certificates.")
         }
-        .sheet(isPresented: Binding(get: { engine.twoFactor != nil }, set: { if !$0 && engine.twoFactor != nil { Task { await engine.submitCode("cancel") } } })) {
-            AkimboTwoFactorSheet(prompt: engine.twoFactor ?? .init(kind: "trustedDevice", error: "", phones: []))
-        }
     }
 
     private func row(_ title: String, _ value: String, _ icon: String) -> some View {
@@ -66,6 +63,27 @@ struct AkimboAppleIDSection: View {
             Spacer()
             Text(value).foregroundColor(.secondary).lineLimit(1).truncationMode(.middle)
         }
+    }
+}
+
+/// Presents the 2FA code sheet from the top of the app (sheets inside Form sections are unreliable).
+struct AkimboTwoFactorPresenter: ViewModifier {
+    @ObservedObject private var engine = AkimboEngine.shared
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(engine.$twoFactor) { p in shown = p != nil }
+            .onAppear {
+                if engine.twoFactor != nil {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { shown = true }
+                }
+            }
+            .sheet(isPresented: $shown, onDismiss: {
+                if engine.twoFactor != nil { Task { await engine.submitCode("cancel") } }
+            }) {
+                AkimboTwoFactorSheet(prompt: engine.twoFactor ?? .init(kind: "trustedDevice", error: "", phones: []))
+            }
     }
 }
 
