@@ -124,9 +124,14 @@ class RefreshHandler: NSObject, RefreshServer {
 
         // launch SideStore if it's not running
         if (sideStorePid <= 0 || getpgid(sideStorePid) <= 0) && launchContinuation == nil {
-            let lcHome = String(cString:getenv("LC_HOME_PATH"))
+            // akimbo: never crash here. On a fresh install Documents/SideStore doesn't exist yet (it used to be
+            // created the first time someone opened SideStore's UI, which Hub never does), and the bookmark was nil.
+            let lcHome = getenv("LC_HOME_PATH").map { String(cString: $0) } ?? NSHomeDirectory()
             let sideStoreHomeURL = URL(fileURLWithPath: lcHome).appendingPathComponent("Documents/SideStore")
-            let bookmarkData = bookmarkForURL(sideStoreHomeURL)!
+            try? FileManager.default.createDirectory(at: sideStoreHomeURL, withIntermediateDirectories: true)
+            guard let bookmarkData = bookmarkForURL(sideStoreHomeURL) else {
+                throw NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Couldn't prepare the built-in signer's folder (\(sideStoreHomeURL.path))"])
+            }
 
             // start LiveProcess
             let extensionItem = NSExtensionItem()
