@@ -1,8 +1,7 @@
 name: Akimbo hub build
 
+# Fallback only: hub builds run on NoMac (.github/akimbo/build_all.sh via `nomac run`).
 on:
-  push:
-    branches: [akimbo]
   workflow_dispatch:
 
 # One macOS job on purpose: this account's macOS runners queue a long time, so ask for one runner, not two.
