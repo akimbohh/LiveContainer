@@ -19,6 +19,12 @@ for mode in light dark; do
     xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
     xcrun simctl launch "$UDID" "$BID" -AkimboTab "$tab" -AkimboDemo 1
     sleep 8
+    # Refuse to save a home-screen shot: the app must still be running (a launch crash means no hub UI).
+    if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BID"; then
+      echo "ERROR: $BID is not running after launch ($tab, $mode); crash reports:"
+      ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i livecontainer | head -3
+      exit 1
+    fi
     xcrun simctl io "$UDID" screenshot "$OUT/${tab}-${mode}.png"
   done
 done

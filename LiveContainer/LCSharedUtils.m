@@ -50,6 +50,10 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             }
         }
     });
+#if TARGET_OS_SIMULATOR
+    // akimbo: unsigned simulator builds (CI screenshots) have no team id; avoid a nil crash in appGroupID
+    if(!ans) ans = @"SIMULATOR0";
+#endif
     return ans;
 }
 
