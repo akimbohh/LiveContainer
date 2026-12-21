@@ -5,10 +5,12 @@ on:
     branches: [akimbo]
   workflow_dispatch:
 
+# One macOS job on purpose: this account's macOS runners queue a long time, so ask for one runner, not two.
 jobs:
-  ipa:
-    name: Unsigned IPA (device)
+  build:
+    name: Unsigned IPA + simulator screenshots
     runs-on: ${{ vars.AKIMBO_RUNNER || 'xcode-27' }}
+    timeout-minutes: 90
     env:
       scheme: LiveContainer
       archive_path: archive
@@ -16,9 +18,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Select newest Xcode
+      - name: Select Xcode
         run: bash .github/akimbo/select_xcode.sh
-      - name: Archive (unsigned)
+      - name: Archive (unsigned, device)
         run: |
           set +e
           xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj \
@@ -34,6 +36,7 @@ jobs:
         run: |
           unzip -l LiveContainer.ipa | grep "\.appex/Info.plist$"
           unzip -l LiveContainer.ipa | grep -E "PlugIns/LiveProcess.appex/LiveProcess$"
+          unzip -l LiveContainer+SideStore.ipa | grep -E "Frameworks/SideStoreApp.framework/SideStore$"
       - uses: actions/upload-artifact@v4
         with:
           name: LiveContainer.ipa
@@ -42,22 +45,8 @@ jobs:
         with:
           name: LiveContainer+SideStore.ipa
           path: LiveContainer+SideStore.ipa
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: ipa-build-log
-          path: build.log
-
-  screenshots:
-    name: Simulator screenshots (3 tabs, light + dark)
-    runs-on: ${{ vars.AKIMBO_RUNNER || 'xcode-27' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Select newest Xcode
-        run: bash .github/akimbo/select_xcode.sh
       - name: Build for simulator
+        if: success() || failure()
         run: |
           set +e
           xcodebuild build -scheme LiveContainer -project LiveContainer.xcodeproj -configuration Debug \
@@ -69,11 +58,16 @@ jobs:
       - name: Screenshots
         run: bash .github/akimbo/screenshots.sh dd/Build/Products/Debug-iphonesimulator/LiveContainer.app shots
       - uses: actions/upload-artifact@v4
+        if: success() || failure()
         with:
           name: screenshots
           path: shots
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: sim-build-log
-          path: sim.log
+          name: build-logs
+          path: |
+            build.log
+            sim.log
+          if-no-files-found: ignore
