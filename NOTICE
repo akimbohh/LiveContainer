@@ -1,0 +1,5 @@
+LiveContainer — https://github.com/LiveContainer/LiveContainer (AGPL-3.0, see LICENSE)
+
+Modified by akimbohh for a private hub: 3-tab UI (Builds | Apps | Settings), a single hardwired
+source on a private tailnet, home-screen style app grid. New code lives in LiveContainerSwiftUI/Akimbo/
+and .github/akimbo/; edits to upstream files are marked "akimbo:". Source: https://github.com/akimbohh/LiveContainer (branch akimbo).

@@ -23,31 +23,31 @@ struct LCTabView: View {
     
     var body: some View {
         TabView(selection: $sharedModel.selectedTab) {
+            // akimbo: 3 tabs, Builds | Apps | Settings (Builds replaces Sources, Tweaks lives in Settings)
             if DataManager.shared.model.multiLCStatus != 2 {
-                LCSourcesView()
+                AkimboBuildsView()
                     .tabItem {
-                        Label("lc.tabView.sources".loc, systemImage: "books.vertical")
+                        Label("Builds", systemImage: "shippingbox")
                     }
                     .tag(LCTabIdentifier.sources)
             }
             LCAppListView()
                 .tabItem {
-                    Label("lc.tabView.apps".loc, systemImage: "square.stack.3d.up.fill")
+                    Label("lc.tabView.apps".loc, systemImage: "square.grid.3x3.fill")
                 }
                 .tag(LCTabIdentifier.apps)
-            if DataManager.shared.model.multiLCStatus != 2 {
-                LCTweaksView()
-                    .tabItem{
-                        Label("lc.tabView.tweaks".loc, systemImage: "wrench.and.screwdriver")
-                    }
-                    .tag(LCTabIdentifier.tweaks)
-            }
-            
             LCSettingsView()
                 .tabItem {
-                    Label("lc.tabView.settings".loc, systemImage: "gearshape.fill")
+                    Label("lc.tabView.settings".loc, systemImage: "gearshape")
                 }
                 .tag(LCTabIdentifier.settings)
+        }
+        .apply {
+            if #available(iOS 18.0, *) {
+                $0.tabViewStyle(.sidebarAdaptable)
+            } else {
+                $0
+            }
         }
         .downloadAlert(helper: downloadHelper)
         .environmentObject(downloadHelper)
@@ -95,6 +95,12 @@ struct LCTabView: View {
             }
         }
         .task {
+            if let tab = AkimboConfig.launchTab {
+                sharedModel.selectedTab = tab
+            }
+            if AkimboConfig.isDemo {
+                return // akimbo: CI screenshot run in the simulator, skip signing/team checks
+            }
             closeDuplicatedWindow()
             checkLastLaunchError()
             checkTeamId()
@@ -130,12 +136,11 @@ struct LCTabView: View {
             }
             
             switch host {
-            case "livecontainer-launch", "install", "open-web-page", "open-url":
+            // akimbo: no install-from-URL or add-source links; builds come only from the hardwired source
+            case "livecontainer-launch", "open-web-page", "open-url":
                 sharedModel.selectedTab = .apps
             case "certificate":
                 sharedModel.selectedTab = .settings
-            case "source":
-                sharedModel.selectedTab = .sources
             default:
                 return
             }

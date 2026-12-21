@@ -82,6 +82,11 @@ struct LCSettingsView: View {
     var body: some View {
         NavigationView {
             Form {
+                // akimbo: server health + Tweaks (was its own tab)
+                AkimboServerSection()
+                if sharedModel.multiLCStatus != 2 {
+                    AkimboTweaksSection()
+                }
                 if sharedModel.multiLCStatus != 2 {
                     Section{
                         if !certificateDataFound {
