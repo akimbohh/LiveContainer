@@ -8,7 +8,7 @@ on:
 jobs:
   ipa:
     name: Unsigned IPA (device)
-    runs-on: macos-26
+    runs-on: ${{ vars.AKIMBO_RUNNER || 'xcode-27' }}
     env:
       scheme: LiveContainer
       archive_path: archive
@@ -50,7 +50,7 @@ jobs:
 
   screenshots:
     name: Simulator screenshots (3 tabs, light + dark)
-    runs-on: macos-26
+    runs-on: ${{ vars.AKIMBO_RUNNER || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v4
         with:
