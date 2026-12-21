@@ -13,12 +13,21 @@ xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 xcrun simctl install "$UDID" "$APP"
+# The first launch on a fresh simulator can take ~30 s; wait for the process, then let the UI settle.
+wait_running() {
+  for i in $(seq 1 45); do
+    xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BID" && { sleep 6; return 0; }
+    sleep 2
+  done
+  return 1
+}
+xcrun simctl launch "$UDID" "$BID" -AkimboDemo 1 >/dev/null; wait_running || true   # warm-up
 for mode in light dark; do
   xcrun simctl ui "$UDID" appearance "$mode"
   for tab in builds apps settings; do
     xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
     xcrun simctl launch "$UDID" "$BID" -AkimboTab "$tab" -AkimboDemo 1
-    sleep 8
+    wait_running
     # Refuse to save a home-screen shot: the app must still be running (a launch crash means no hub UI).
     if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BID"; then
       echo "ERROR: $BID is not running after launch ($tab, $mode); crash reports:"
@@ -27,6 +36,10 @@ for mode in light dark; do
     fi
     xcrun simctl io "$UDID" screenshot "$OUT/${tab}-${mode}.png"
   done
+  # Apple ID two-factor sheet (demo prompt)
+  xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+  xcrun simctl launch "$UDID" "$BID" -AkimboTab settings -AkimboDemo 1 -AkimboDemo2FA 1
+  wait_running && xcrun simctl io "$UDID" screenshot "$OUT/signin-2fa-${mode}.png"
   # Home screen: shows the "Hub" name and icon.
   xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
   sleep 3

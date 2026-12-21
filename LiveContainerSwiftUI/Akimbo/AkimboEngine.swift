@@ -62,6 +62,9 @@ final class AkimboEngine: ObservableObject {
         lastResult = UserDefaults.standard.string(forKey: Self.lastResultKey)
         if AkimboConfig.isDemo {
             status = ["signedIn": false, "pairingFile": true, "activeApps": 1, "activeAppsLimit": 3, "appIDsThisWeek": 2]
+            if UserDefaults.standard.bool(forKey: "AkimboDemo2FA") {   // CI screenshot of the code sheet
+                twoFactor = TwoFactorPrompt(kind: "trustedDevice", error: "", phones: ["•••• ••• •• 42"])
+            }
         }
     }
 
@@ -252,6 +255,7 @@ final class AkimboEngine: ObservableObject {
     // MARK: notifications
 
     func requestNotificationPermission() {
+        if AkimboConfig.isDemo { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
