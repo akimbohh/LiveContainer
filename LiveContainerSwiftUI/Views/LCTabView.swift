@@ -93,6 +93,10 @@ struct LCTabView: View {
             if let tab = AkimboConfig.launchTab {
                 sharedModel.selectedTab = tab
             }
+            // akimbo: onChange(scenePhase) doesn't fire when the app launches straight into .active
+            if !AkimboConfig.isDemo {
+                AkimboEngine.shared.foregroundCheck()
+            }
             if AkimboConfig.isDemo {
                 return // akimbo: CI screenshot run in the simulator, skip signing/team checks
             }
