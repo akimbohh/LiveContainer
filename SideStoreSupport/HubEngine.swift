@@ -86,7 +86,7 @@ public final class HubEngine: NSObject, @unchecked Sendable {
                 return
             }
             proxy.hubCommand(command, args: args) { json in
-                once.run { c.resume(returning: json) }
+                once.run { c.resume(returning: json ?? "{\"ok\":false,\"stage\":\"launch\",\"error\":\"empty reply\"}") }
             }
         }
     }
