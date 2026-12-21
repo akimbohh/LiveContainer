@@ -27,5 +27,9 @@ for mode in light dark; do
     fi
     xcrun simctl io "$UDID" screenshot "$OUT/${tab}-${mode}.png"
   done
+  # Home screen: shows the "Hub" name and icon.
+  xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+  sleep 3
+  xcrun simctl io "$UDID" screenshot "$OUT/home-${mode}.png"
 done
 ls -la "$OUT"

@@ -86,6 +86,8 @@ final class AkimboFeed: ObservableObject {
     @Published var reachable: Bool?
     @Published var lastRefresh: Date?
     @Published var isLoading = false
+    /// Custom per-app icons from the feed (iconURL), cached on disk; keyed by bundle id.
+    @Published private(set) var icons: [String: UIImage] = [:]
 
     private var lastAttempt = Date.distantPast
     private static let lastRefreshKey = "AkimboLastRefresh"
@@ -102,6 +104,36 @@ final class AkimboFeed: ObservableObject {
             status = try? JSONDecoder().decode(AkimboStatus.self, from: data)
         }
         lastRefresh = UserDefaults.standard.object(forKey: Self.lastRefreshKey) as? Date
+        loadCachedIcons()
+    }
+
+    /// The app's custom icon from the feed, if it has one (preferred over the icon inside the IPA).
+    func icon(for bundleId: String) -> UIImage? { icons[bundleId] }
+
+    private static func iconFile(_ app: AkimboSourceApp) -> URL? {
+        guard let s = app.iconURL, !s.isEmpty else { return nil }
+        // Name by URL so a new icon (new URL or ?v=) is fetched again.
+        let key = s.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
+        return cacheURL("icon-\(app.bundleIdentifier)-\(String(key, radix: 16)).png")
+    }
+
+    private func loadCachedIcons() {
+        var out: [String: UIImage] = [:]
+        for app in apps {
+            if let f = Self.iconFile(app), let img = UIImage(contentsOfFile: f.path) { out[app.bundleIdentifier] = img }
+        }
+        icons = out
+    }
+
+    private func fetchIcons() async {
+        for app in apps {
+            guard let f = Self.iconFile(app), let url = URL(string: app.iconURL ?? "") else { continue }
+            if !FileManager.default.fileExists(atPath: f.path) {
+                guard let data = await Self.fetch(url), UIImage(data: data) != nil else { continue }
+                try? data.write(to: f, options: .atomic)
+            }
+        }
+        loadCachedIcons()
     }
 
     var apps: [AkimboSourceApp] { source?.apps ?? [] }
@@ -139,6 +171,7 @@ final class AkimboFeed: ObservableObject {
             gotAnything = true
         }
         reachable = gotAnything
+        await fetchIcons()
         if gotAnything {
             lastRefresh = Date()
             UserDefaults.standard.set(lastRefresh, forKey: Self.lastRefreshKey)
@@ -258,6 +291,7 @@ final class AkimboFeed: ObservableObject {
             apps: nil)
         reachable = true
         lastRefresh = Date()
+        icons = AkimboDemoIcons.images
     }
 }
 

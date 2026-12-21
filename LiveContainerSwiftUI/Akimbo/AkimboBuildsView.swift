@@ -105,7 +105,7 @@ struct AkimboBuildsView: View {
         let installedIcon = (sharedModel.apps + sharedModel.hiddenApps)
             .first { $0.bundleIdentifier == app.bundleIdentifier }?.appInfo.iconIsDarkIcon(false)
         return HStack(spacing: 10) {
-            AkimboIcon(image: installedIcon, remoteURL: app.iconURL, name: app.name, size: 28)
+            AkimboIcon(image: feed.icon(for: app.bundleIdentifier) ?? installedIcon, remoteURL: app.iconURL, name: app.name, size: 28)
             Text(app.name)
                 .font(.headline)
                 .foregroundColor(.primary)

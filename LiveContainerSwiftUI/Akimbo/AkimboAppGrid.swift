@@ -32,7 +32,7 @@ struct AkimboAppGrid: View {
                 // CI screenshots only: the simulator has nothing installed.
                 LazyVGrid(columns: columns, spacing: 22) {
                     ForEach(feed.apps) { app in
-                        AkimboGridLabel(icon: nil, remoteURL: app.iconURL, name: app.name, busy: false, running: false)
+                        AkimboGridLabel(icon: feed.icon(for: app.bundleIdentifier), remoteURL: app.iconURL, name: app.name, busy: false, running: false)
                     }
                 }
             } else if visible.isEmpty {
@@ -56,7 +56,7 @@ struct AkimboAppGrid: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 22) {
                     ForEach(visible, id: \.self) { app in
-                        AkimboGridCell(model: app, darkModeIcon: darkModeIcon,
+                        AkimboGridCell(model: app, customIcon: feed.icon(for: app.bundleIdentifier), darkModeIcon: darkModeIcon,
                                        onError: { errorText = $0 },
                                        onRemove: { hide(app) },
                                        onAddToHomeScreen: { Task { await addToHomeScreen(app) } },
@@ -112,7 +112,8 @@ struct AkimboAppGrid: View {
         }
         let label = app.displayName + AkimboConfig.hubShortcutSuffix
         do {
-            let relabelled = Self.relabel(profile as Any, label: label)
+            let iconPNG = feed.icon(for: app.bundleIdentifier)?.pngData()
+            let relabelled = Self.relabel(profile as Any, label: label, icon: iconPNG)
             let data = try PropertyListSerialization.data(fromPropertyList: relabelled, format: .xml, options: 0)
             delegate.installMdm(data: data)
         } catch {
@@ -120,16 +121,23 @@ struct AkimboAppGrid: View {
         }
     }
 
-    static func relabel(_ object: Any, label: String) -> Any {
+    /// Renames the web clip to "<Name> (Hub)" and, when the feed has a custom icon, uses it for the clip.
+    static func relabel(_ object: Any, label: String, icon: Data? = nil) -> Any {
         if let dict = object as? [String: Any] {
             var out: [String: Any] = [:]
             for (key, value) in dict {
-                out[key] = (key == "Label" || key == "PayloadDisplayName") ? label : relabel(value, label: label)
+                if key == "Label" || key == "PayloadDisplayName" {
+                    out[key] = label
+                } else if key == "Icon", let icon, value is Data {
+                    out[key] = icon
+                } else {
+                    out[key] = relabel(value, label: label, icon: icon)
+                }
             }
             return out
         }
         if let array = object as? [Any] {
-            return array.map { relabel($0, label: label) }
+            return array.map { relabel($0, label: label, icon: icon) }
         }
         return object
     }
@@ -148,6 +156,7 @@ struct AkimboAppGrid: View {
 
 private struct AkimboGridCell: View {
     @ObservedObject var model: LCAppModel
+    var customIcon: UIImage?
     var darkModeIcon: Bool
     var onError: (String) -> Void
     var onRemove: () -> Void
@@ -159,7 +168,7 @@ private struct AkimboGridCell: View {
         Button {
             launch()
         } label: {
-            AkimboGridLabel(icon: model.appInfo.iconIsDarkIcon(darkModeIcon), remoteURL: nil,
+            AkimboGridLabel(icon: customIcon ?? model.appInfo.iconIsDarkIcon(darkModeIcon), remoteURL: nil,
                             name: model.displayName, busy: model.isSigningInProgress, running: model.isAppRunning)
         }
         .buttonStyle(.plain)
