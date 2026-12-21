@@ -1,0 +1,9 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps: [{run: echo ok}]
+  mac:
+    runs-on: macos-15
+    steps: [{run: "ls -d /Applications/Xcode*; sw_vers"}]
