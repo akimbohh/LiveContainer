@@ -14,7 +14,7 @@ zip -r "$scheme.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
 
 mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 
-# put sidestore related keys into Info.plist and settings bundle
+# put sidestore related keys into Info.plist (akimbo: no "Open SideStore" toggle; its UI is never shown)
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups array' ./Payload/LiveContainer.app/Info.plist
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups: string group.com.SideStore.SideStore' ./Payload/LiveContainer.app/Info.plist
 
@@ -34,14 +34,12 @@ mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 /usr/libexec/PlistBuddy -c "Add :NSUserActivityTypes:0 string RefreshAllIntent" ./Payload/LiveContainer.app/Info.plist
 /usr/libexec/PlistBuddy -c "Add :NSUserActivityTypes:1 string ViewAppIntent" ./Payload/LiveContainer.app/Info.plist
 
-/usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Type string PSToggleSwitchSpecifier" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
-/usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Title string Open SideStore" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
-/usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Key string LCOpenSideStore" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
-/usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:DefaultValue bool false" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 
 # download SideStore
 cd tmp
-wget https://github.com/LiveContainer/SideStore/releases/download/nightly/SideStore.ipa
+# akimbo: the hub fork of SideStore (headless HubBridge, our anisette, reflector). Local file wins.
+if [ -n "${SIDESTORE_IPA:-}" ] && [ -f "$SIDESTORE_IPA" ]; then cp "$SIDESTORE_IPA" SideStore.ipa
+else wget -q -O SideStore.ipa "${SIDESTORE_IPA_URL:-https://github.com/akimbohh/SideStore/releases/download/hub-latest/SideStore.ipa}"; fi
 unzip SideStore.ipa
 cd ..
 

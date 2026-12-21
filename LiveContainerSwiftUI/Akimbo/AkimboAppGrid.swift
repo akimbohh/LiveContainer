@@ -80,11 +80,12 @@ struct AkimboAppGrid: View {
             set: { if !$0 { standaloneApp = nil } }
         ), titleVisibility: .visible) {
             if let app = standaloneApp {
-                Button("Install \(app.displayName) with SideStore") { addStandalone(app) }
+                Button("Install \(app.displayName) standalone") { addStandalone(app) }
                 Button("lc.common.cancel".loc, role: .cancel) { standaloneApp = nil }
             }
         } message: {
-            Text("Uses one of your 3 app slots.")
+            let e = AkimboEngine.shared
+            Text("Uses one of your \(e.activeAppsLimit) app slots (\(e.activeApps) used) and an App ID (\(e.appIDsThisWeek) of 10 used this week). Hub signs and installs it, and keeps it refreshed.")
         }
         .alert("lc.common.error".loc, isPresented: Binding(
             get: { errorText != nil },
@@ -148,8 +149,10 @@ struct AkimboAppGrid: View {
             errorText = "\(app.displayName) isn't in your server's builds, so there's no IPA to hand to SideStore."
             return
         }
-        if let err = AkimboHub.installStandalone(downloadURL: url, delegate: delegate) {
-            errorText = err
+        Task {
+            if let err = await AkimboHub.installStandalone(downloadURL: url) {
+                errorText = err
+            }
         }
     }
 }

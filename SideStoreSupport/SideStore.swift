@@ -12,6 +12,17 @@ import UserNotifications
 @available(iOS 17.0, *)
 func performIntentRefresh(identifier: String, mangledTypeName: String, intentProgress: Progress) async throws {
     intentProgress.totalUnitCount = 100
+    // akimbo hub: "Refresh Hub" goes through Hub's engine (stage log, notifications, certificate sync)
+    if !UserDefaults.isSideStore(), let action = HubEngine.shared.refreshAction {
+        let json: String = await withCheckedContinuation { c in action { c.resume(returning: $0) } }
+        let r = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
+        intentProgress.completedUnitCount = 100
+        if r["ok"] as? Bool != true {
+            throw NSError(domain: "Hub", code: 1, userInfo: [NSLocalizedDescriptionKey:
+                "\(r["stage"] as? String ?? "refresh"): \(r["error"] as? String ?? "failed")"])
+        }
+        return
+    }
     if UserDefaults.isSideStore() {
         try await SideStoreIntentCaller.shared.callRefreshIntent(mangledTypeName: mangledTypeName)
     } else {
@@ -87,7 +98,20 @@ class RefreshHandler: NSObject, RefreshServer {
         if c != nil {
             throw NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Another refresh task is in progress."])
         }
+        try await ensureSideStoreRunning()
+        self.client?.refreshAllApps(withIdentifier: identifier, mangledTypeName: mangledName)
         
+        try await withUnsafeThrowingContinuation { c in
+            self.c = c
+        }
+    }
+
+    var connection: NSXPCConnection? = nil
+    /// akimbo hub: receives HubBridge events (log lines, 2FA prompts).
+    var onHubEvent: ((String) -> Void)? = nil
+
+    /// Starts the headless built-in SideStore in LiveProcess (if needed) and waits until it has launched.
+    func ensureSideStoreRunning() async throws {
         if listener == nil {
             guard let listener = startAnonymousListener(self) else {
                 return
@@ -152,12 +176,10 @@ class RefreshHandler: NSObject, RefreshServer {
                 }
             }
         }
-        self.client?.refreshAllApps(withIdentifier: identifier, mangledTypeName: mangledName)
-        
-        try await withUnsafeThrowingContinuation { c in
-            self.c = c
-        }
-        
+    }
+
+    func hubEvent(_ json: String) {
+        onHubEvent?(json)
     }
     
     func updateProgress(_ value: Double) {
@@ -177,6 +199,7 @@ class RefreshHandler: NSObject, RefreshServer {
     func onConnection(_ connection: NSXPCConnection!) {
         connection.remoteObjectInterface = NSXPCInterface(with: RefreshClient.self)
         client = connection.remoteObjectProxy as? RefreshClient
+        self.connection = connection
     }
     
     func finishedLaunching() {
@@ -185,6 +208,11 @@ class RefreshHandler: NSObject, RefreshServer {
     }
 
     func add(_ request: UNNotificationRequest) {
+        // akimbo hub: Hub posts its own refresh/expiry notifications; never show SideStore's
+        if HubEngine.hubMode {
+            NSLog("[hub] dropped SideStore notification \(request.identifier): \(request.content.title)")
+            return
+        }
         UNUserNotificationCenter.current().add(request) { error in
             if let error {
                 NSLog("Failed to add SideStore notification: \(error)")

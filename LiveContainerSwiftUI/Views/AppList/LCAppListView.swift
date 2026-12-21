@@ -1124,9 +1124,18 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             return
         }
         
-        if url.scheme == "sidestore" && UserDefaults.sideStoreExist() {
-            UserDefaults.standard.setValue(url.absoluteString, forKey: "launchAppUrlScheme")
-            LCUtils.openSideStore(delegate: self)
+        if url.scheme == "sidestore" {
+            // akimbo: never open SideStore's UI; sidestore://install?url= goes to Hub's built-in signer
+            if url.host == "install",
+               let s = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
+               let ipa = URL(string: s) {
+                Task {
+                    if let err = await AkimboHub.installStandalone(downloadURL: ipa) {
+                        errorInfo = err
+                        errorShow = true
+                    }
+                }
+            }
             return
         }
         

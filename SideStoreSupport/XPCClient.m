@@ -18,6 +18,28 @@
 @end
 
 static LiveProcessSideStoreHandler* handler = nil;
+
+// akimbo hub: HubBridge lives in the (forked) SideStore binary; reached by name, no link dependency
+@interface NSObject (AkimboHubBridge)
++ (id)shared;
+- (void)handleJSON:(NSString*)command args:(NSString*)args reply:(void (^)(NSString*))reply;
+- (void)setEventSink:(void (^)(NSString*))sink;
+@end
+
+static id AkimboHubBridge(void) {
+    Class cls = NSClassFromString(@"HubBridge");
+    if (!cls || ![cls respondsToSelector:@selector(shared)]) return nil;
+    id bridge = [cls shared];
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        if ([bridge respondsToSelector:@selector(setEventSink:)]) {
+            [bridge setEventSink:^(NSString* json) {
+                [handler.server hubEvent:json];
+            }];
+        }
+    });
+    return bridge;
+}
 void installSideStoreHooks(void);
 
 @implementation SideStoreClient
@@ -58,6 +80,15 @@ void installSideStoreHooks(void);
 
 - (void) relaunchLC {
     [LCSharedUtils launchToGuestAppWithClassicMode:0];
+}
+
+- (void)hubCommand:(NSString*)command args:(NSString*)args reply:(void (^)(NSString* json))reply {
+    id bridge = AkimboHubBridge();
+    if (!bridge) {
+        reply(@"{\"ok\":false,\"stage\":\"bridge\",\"error\":\"This SideStore build has no HubBridge (use the akimbohh/SideStore hub build)\"}");
+        return;
+    }
+    [bridge handleJSON:command args:args ?: @"{}" reply:reply];
 }
 
 - (void)refreshAllAppsWithIdentifier:(NSString*)identifier mangledTypeName:(NSString *)mangledTypeName {

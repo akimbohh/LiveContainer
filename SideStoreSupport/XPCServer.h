@@ -16,10 +16,14 @@ __attribute__((swift_attr("@Sendable")))
 - (void)finishedLaunching;
 - (void)addNotificationRequest:(UNNotificationRequest*)request;
 - (void)removePendingNotificationRequestsWithIdentifiers:(NSArray<NSString*>*)identifiers;
+// akimbo hub: events from HubBridge (JSON: log lines, 2FA prompts)
+- (void)hubEvent:(NSString*)json;
 @end
 
 @protocol RefreshClient
 - (void)refreshAllAppsWithIdentifier:(NSString*)identifier mangledTypeName:(NSString *)mangledTypeName;
+// akimbo hub: JSON command to HubBridge inside the headless SideStore process
+- (void)hubCommand:(NSString*)command args:(NSString*)args reply:(void (^)(NSString* json))reply;
 @end
 
 @interface LiveProcessSideStoreHandler : NSObject

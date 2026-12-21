@@ -358,20 +358,17 @@ enum AkimboHub {
         }
     }
 
-    /// Phone-initiated standalone install through the embedded SideStore (uses a free-account app slot).
-    static func installStandalone(downloadURL: URL, delegate: LCAppModelDelegate?) -> String? {
-        guard UserDefaults.sideStoreExist() else {
-            return "This hub build has no embedded SideStore. Install the LiveContainer+SideStore build to add apps standalone."
+    /// Phone-initiated standalone install: Hub's built-in signer signs it and installs it through the
+    /// reflector (no SideStore screens). Uses a free-account app slot and an App ID.
+    @MainActor
+    static func installStandalone(downloadURL: URL) async -> String? {
+        guard AkimboEngine.shared.available else {
+            return "This Hub build has no built-in signer, so it can't install standalone apps."
         }
-        var comps = URLComponents()
-        comps.scheme = "sidestore"
-        comps.host = "install"
-        comps.queryItems = [URLQueryItem(name: "url", value: downloadURL.absoluteString)]
-        guard let url = comps.url else { return "Bad download URL" }
-        // Same hand-off upstream uses for sidestore:// links (LCAppListView.handleURL).
-        UserDefaults.standard.setValue(url.absoluteString, forKey: "launchAppUrlScheme")
-        LCUtils.openSideStore(delegate: delegate)
-        return nil
+        guard AkimboEngine.shared.signedIn else {
+            return "Sign in with your Apple ID first (Settings ▸ Apple ID)."
+        }
+        return await AkimboEngine.shared.installStandalone(downloadURL)
     }
 }
 

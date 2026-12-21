@@ -112,6 +112,12 @@ struct LCTabView: View {
         .onOpenURL { url in
             dispatchURL(url: url)
         }
+        .onChange(of: scenePhase) { phase in
+            // akimbo: refresh Hub + standalone apps when due (under 3 days left, or 24 h since last)
+            if phase == .active && !AkimboConfig.isDemo {
+                AkimboEngine.shared.foregroundCheck()
+            }
+        }
     }
     
     func dispatchURL(url: URL) {

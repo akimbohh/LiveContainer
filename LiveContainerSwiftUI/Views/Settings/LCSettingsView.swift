@@ -82,10 +82,15 @@ struct LCSettingsView: View {
     var body: some View {
         NavigationView {
             Form {
-                // akimbo: server health + Tweaks (was its own tab)
+                // akimbo: Apple ID + refresh (built-in signer), server health, Tweaks (was its own tab), connection
+                if sharedModel.multiLCStatus != 2 {
+                    AkimboAppleIDSection()
+                    AkimboRefreshSection()
+                }
                 AkimboServerSection()
                 if sharedModel.multiLCStatus != 2 {
                     AkimboTweaksSection()
+                    AkimboConnectionSection()
                 }
                 if sharedModel.multiLCStatus != 2 {
                     Section{
